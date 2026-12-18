@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>全球原油市場與總經指標分析｜第七組期末成果報告</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Google Fonts: Noto Sans TC & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+
+  <style>
+    /* 全局字體與深色彭博財經終端機背景 */
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      background-color: #050911;
+      color: #f1f5f9;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* 16:9 寬螢幕簡報舞台容器 */
+    #stage-wrapper {
+      width: 100vw;
+      height: calc(100vh - 54px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      box-sizing: border-box;
+      background: radial-gradient(circle at 50% 35%, #111c33 0%, #050911 100%);
+    }
+
+    #presentation-frame {
+      aspect-ratio: 16 / 9;
+      width: min(100%, calc((100vh - 78px) * (16 / 9)));
+      height: auto;
+      background: linear-gradient(135deg, #0a1222 0%, #0f172a 55%, #070d18 100%);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(245, 158, 11, 0.14);
+      border-radius: 14px;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 投影片頁面與淡入切換動畫 */
+    .slide {
+      display: none;
+      width: 100%;
+      height: 100%;
+      padding: 2.2% 3.2% 1.8% 3.2%;
+      box-sizing: border-box;
+      flex-direction: column;
+      justify-content: space-between;
+      animation: fadeSlideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .slide.active {
+      display: flex;
+    }
+
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* 終端機微網格背景 */
+    .bg-grid-pattern {
+      background-image:
+        linear-gradient(to right, rgba(56, 189, 248, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.04) 1px, transparent 1px);
+      background-size: 36px 36px;
+    }
+
+    /* 彭博風格數據卡片 */
+    .card-panel {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      backdrop-filter: blur(8px);
+      border-radius: 10px;
+    }
+
+    .card-amber { border-left: 4px solid #f59e0b; }
+    .card-green { border-left: 4px solid #10b981; }
+    .card-red   { border-left: 4px solid #f43f5e; }
+    .card-blue  { border-left: 4px solid #38bdf8; }
+
+    /* 自適應文字大小 */
+    .title-main { font-size: clamp(1.35rem, 2.35vw, 2.4rem); }
+    .title-sub  { font-size: clamp(0.85rem, 1.2vw, 1.2rem); }
+    .slide-h1   { font-size: clamp(1.08rem, 1.6vw, 1.6rem); }
+    .slide-h2   { font-size: clamp(0.84rem, 1.08vw, 1.1rem); }
+    .body-text  { font-size: clamp(0.72rem, 0.9vw, 0.92rem); line-height: 1.48; }
+    .small-text { font-size: clamp(0.64rem, 0.76vw, 0.78rem); }
+    .kpi-num    { font-size: clamp(1.05rem, 1.6vw, 1.65rem); }
+  </style>
+</head>
+<body>
+
+  <!-- 16:9 簡報主舞台 -->
+  <div id="stage-wrapper">
+    <div id="presentation-frame" class="bg-grid-pattern">
+
+      <!-- =========================================================
+           表頭首頁 (Cover Slide)
+           ========================================================= -->
+      <section class="slide active" data-slide-index="0" data-label="首頁">
+        <!-- 頂部狀態列 -->
+        <div class="flex items-center justify-between border-b border-slate-700/70 pb-2">
+          <div class="flex items-center gap-2">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+            <span class="small-text font-mono-num tracking-wider text-amber-400 font-bold uppercase">BLOOMBERG-STYLE MACRO TERMINAL // 2026 FINAL</span>
+          </div>
+        </div>
+
+        <!-- 中央主視覺 -->
+        <div class="my-auto grid grid-cols-12 gap-6 items-center py-2">
+          <div class="col-span-8 flex flex-col justify-center space-y-4">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 w-fit">
+              <span class="small-text font-bold text-amber-300">期末成果報告（占比 40%｜2026/12/17 開始｜12 分鐘簡報）</span>
+            </div>
+
+            <h1 class="title-main font-black tracking-tight text-white leading-snug">
+              全球原油市場與總經指標分析：<br />
+              <span class="text-amber-400">美國 EIA 每週商業原油庫存變動</span>
+            </h1>
+
+            <p class="title-sub text-slate-300 font-medium">
+              數據基準日：<span class="text-sky-300 font-bold">2026 年 12 月 16 日</span> 公布之最新 EIA 報告
+            </p>
+
+            <!-- 核心數據膠囊 -->
+            <div class="grid grid-cols-3 gap-3 pt-2">
+              <div class="card-panel p-3 card-green">
+                <div class="small-text text-slate-400">EIA 庫存變動 (12/16)</div>
+                <div class="kpi-num font-mono-num font-bold text-emerald-400">-207.4 <span class="small-text font-normal text-slate-300">萬桶</span></div>
+              </div>
+              <div class="card-panel p-3 card-amber">
+                <div class="small-text text-slate-400">預期落差 (Surprise)</div>
+                <div class="kpi-num font-mono-num font-bold text-amber-400">-293.4 <span class="small-text font-normal text-slate-300">萬桶</span></div>
+              </div>
+              <div class="card-panel p-3 card-red">
+                <div class="small-text text-slate-400">下期 (12/23) WMA 預測</div>
+                <div class="kpi-num font-mono-num font-bold text-rose-400">+32.9 <span class="small-text font-normal text-slate-300">萬桶</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 右側第七組組員卡片 -->
+          <div class="col-span-4 card-panel p-5 border-t-4 border-t-amber-400 flex flex-col justify-between space-y-4 shadow-xl">
+            <div>
+              <div class="flex items-center justify-between border-b border-slate-700/80 pb-2 mb-3">
+                <span class="slide-h2 font-bold text-amber-400">第七組</span>
+                <span class="small-text px-2 py-0.5 rounded bg-slate-800 text-sky-300 font-mono-num">4 MEMBERS</span>
+              </div>
+              <ul class="space-y-2.5 body-text">
+                <li class="flex items-center justify-between bg-slate-800/70 px-3 py-2 rounded-lg border border-slate-700/60">
+                  <span class="font-mono-num text-amber-300 font-bold">413570911</span>
+                  <span class="font-bold text-white tracking-wider">江泓霖</span>
+                </li>
+                <li class="flex items-center justify-between bg-slate-800/70 px-3 py-2 rounded-lg border border-slate-700/60">
+                  <span class="font-mono-num text-amber-300 font-bold">413570226</span>
+                  <span class="font-bold text-white tracking-wider">洪勝豪</span>
+                </li>
+                <li class="flex items-center justify-between bg-slate-800/70 px-3 py-2 rounded-lg border border-slate-700/60">
+                  <span class="font-mono-num text-amber-300 font-bold">413570580</span>
+                  <span class="font-bold text-white tracking-wider">陳柏澔</span>
+                </li>
+                <li class="flex items-center justify-between bg-slate-800/70 px-3 py-2 rounded-lg border border-slate-700/60">
+                  <span class="font-mono-num text-amber-300 font-bold">413571455</span>
+                  <span class="font-bold text-white tracking-wider">鍾浩宇</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- 頁尾 -->
+        <div class="flex items-center justify-between border-t border-slate-800 pt-1.5 small-text text-slate-400">
+          <span>架構一：當期即時經濟指標分析（第 1–3 頁）｜架構二：下一期預測（第 4–5 頁）</span>
+          <span class="font-mono-num text-slate-300">表頭首頁 (Cover Slide)</span>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           第 1 頁 (1/5)：架構一｜當期即時經濟指標資訊分析
+           ========================================================= -->
+      <section class="slide" data-slide-index="1" data-label="1/5">
+        <div class="flex items-center justify-between border-b border-slate-700/70 pb-2">
+          <div class="flex items-center gap-3">
+            <span class="px-2.5 py-0.5 rounded bg-sky-500/20 border border-sky-400/40 text-sky-300 font-bold small-text">架構一｜即時指標總覽</span>
+            <h1 class="slide-h1 font-bold text-white">當期即時經濟指標資訊分析（2026/12/16 公布）</h1>
+          </div>
+          <span class="font-mono-num font-bold text-amber-400 slide-h2">1 / 5</span>
+        </div>
+
+        <!-- 主體：左側 4 張 KPI 卡片 + 右側近 4 週 Chart.js 長條圖 -->
+        <div class="grid grid-cols-12 gap-5 flex-1 my-2.5 min-h-0">
+          <!-- 左側 5 欄：4 張 KPI 卡片 -->
+          <div class="col-span-5 flex flex-col justify-between gap-2.5">
+            <div class="card-panel p-3.5 card-green flex-1 flex flex-col justify-center">
+              <div class="small-text text-slate-400 font-bold">EIA 商業原油庫存週變動（12/16 公布）</div>
+              <div class="kpi-num font-mono-num font-bold text-emerald-400 my-0.5">-207.4 <span class="small-text font-normal text-slate-300">萬桶</span></div>
+              <div class="small-text text-slate-300">總庫存降至 <strong class="text-white">4.225 億桶</strong>，較五年同期平均低約 <strong class="text-emerald-300">1%</strong></div>
+            </div>
+
+            <div class="card-panel p-3.5 card-amber flex-1 flex flex-col justify-center">
+              <div class="small-text text-slate-400 font-bold">WTI 西德州原油</div>
+              <div class="kpi-num font-mono-num font-bold text-amber-400 my-0.5">~$79.90 <span class="small-text font-normal text-slate-300">美元/桶</span></div>
+              <div class="small-text text-slate-300">自波段低點小幅反彈震盪</div>
+            </div>
+
+            <div class="card-panel p-3.5 card-blue flex-1 flex flex-col justify-center">
+              <div class="small-text text-slate-400 font-bold">Brent 布蘭特原油</div>
+              <div class="kpi-num font-mono-num font-bold text-sky-400 my-0.5">~$88.03 <span class="small-text font-normal text-slate-300">美元/桶</span></div>
+              <div class="small-text text-slate-300">與 WTI 價差約 <strong class="text-white font-mono-num">$8.13</strong> 美元/桶</div>
+            </div>
+
+            <div class="card-panel p-3.5 card-green flex-1 flex flex-col justify-center">
+              <div class="small-text text-slate-400 font-bold">API 領先指標（12/15 公布）</div>
+              <div class="kpi-num font-mono-num font-bold text-emerald-400 my-0.5">-143.0 <span class="small-text font-normal text-slate-300">萬桶</span></div>
+              <div class="small-text text-slate-300">與隔日 EIA 去庫存方向<strong class="text-emerald-300">完全一致</strong></div>
+            </div>
+          </div>
+
+          <!-- 右側 7 欄：Chart.js 近 4 週長條圖 -->
+          <div class="col-span-7 card-panel p-4 flex flex-col justify-between min-h-0">
+            <div class="flex items-center justify-between mb-2">
+              <div>
+                <h2 class="slide-h2 font-bold text-white">近 4 週 EIA 商業原油庫存變動走勢（萬桶）</h2>
+                <p class="small-text text-slate-400">11/25 至 12/09 連三週累庫後，12/16 反轉為大幅去庫存</p>
+              </div>
+              <div class="flex items-center gap-3 small-text">
+                <span class="flex items-center gap-1 text-rose-400"><span class="w-2.5 h-2.5 rounded-sm bg-rose-500 inline-block"></span>累庫</span>
+                <span class="flex items-center gap-1 text-emerald-400"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500 inline-block"></span>去庫</span>
+              </div>
+            </div>
+            <div class="relative flex-1 w-full min-h-0">
+              <canvas id="chartSlide1"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- 頁尾 -->
+        <div class="flex items-center justify-between border-t border-slate-800 pt-1.5 small-text text-slate-400">
+          <span>資料來源：U.S. EIA、Trading Economics、Admiral Markets</span>
+          <span class="font-mono-num text-slate-300">第七組｜第 1 頁 (1/5)</span>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           第 2 頁 (2/5)：架構一 (3)｜當期公布資料 vs. 市場預期落差分析
+           ========================================================= -->
+      <section class="slide" data-slide-index="2" data-label="2/5">
+        <div class="flex items-center justify-between border-b border-slate-700/70 pb-2">
+          <div class="flex items-center gap-3">
+            <span class="px-2.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-bold small-text">架構一 (3)｜預期落差分析</span>
+            <h1 class="slide-h1 font-bold text-white">當期公布資料 vs. 市場預期落差分析</h1>
+          </div>
+          <span class="font-mono-num font-bold text-amber-400 slide-h2">2 / 5</span>
+        </div>
+
+        <!-- 上方大型公式與數據卡片 -->
+        <div class="card-panel p-5 my-3 bg-gradient-to-r from-slate-900 via-emerald-950/30 to-slate-900 border border-emerald-500/40">
+          <div class="small-text font-mono-num text-emerald-400 font-bold mb-3 tracking-wider text-center uppercase">
+            SURPRISE FORMULA // Surprise = Actual − Forecast
+          </div>
+          <div class="grid grid-cols-11 items-center text-center gap-2">
+            <div class="col-span-3 bg-slate-900/90 p-3.5 rounded-xl border border-emerald-500/40">
+              <div class="small-text text-slate-400 mb-1">實際公布值 (Actual)</div>
+              <div class="title-sub font-mono-num font-black text-emerald-400">-207.4 <span class="small-text font-normal text-slate-300">萬桶</span></div>
+            </div>
+            <div class="col-span-1 text-2xl font-mono-num text-slate-400 font-bold">−</div>
+            <div class="col-span-3 bg-slate-900/90 p-3.5 rounded-xl border border-sky-500/40">
+              <div class="small-text text-slate-400 mb-1">市場預期共識 (Forecast, 路透社)</div>
+              <div class="title-sub font-mono-num font-black text-sky-400">+86.0 <span class="small-text font-normal text-slate-300">萬桶</span></div>
+            </div>
+            <div class="col-span-1 text-2xl font-mono-num text-slate-400 font-bold">=</div>
+            <div class="col-span-3 bg-emerald-500/15 p-3.5 rounded-xl border-2 border-emerald-400">
+              <div class="small-text text-emerald-200 font-bold mb-1">預期落差 (Surprise)</div>
+              <div class="title-sub font-mono-num font-black text-emerald-300">-293.4 <span class="small-text font-normal text-emerald-100">萬桶</span></div>
+              <div class="small-text text-emerald-200 mt-0.5 font-bold">（顯著利多意外）</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 下方三欄原因解析卡片 -->
+        <div class="grid grid-cols-3 gap-4 flex-1 my-1 min-h-0">
+          <div class="card-panel p-5 card-green flex flex-col justify-between">
+            <div>
+              <div class="small-text font-mono-num text-emerald-400 font-bold mb-1">FACTOR 01 // TRADE</div>
+              <h2 class="slide-h2 font-bold text-white mb-2.5">1. 淨進口單週暴減</h2>
+              <p class="body-text text-slate-200">
+                進口減少 <strong class="text-white font-mono-num">94.4 萬桶/日</strong>、出口增加 <strong class="text-white font-mono-num">74.6 萬桶/日</strong>，淨進口單週驟降 <strong class="text-emerald-400 font-mono-num">169 萬桶/日</strong>，是本次意外去庫存的主因。
+              </p>
+            </div>
+            <div class="mt-3 pt-2 border-t border-slate-800 small-text text-emerald-300 font-medium">影響權重：高（短期船期波動）</div>
+          </div>
+
+          <div class="card-panel p-5 card-amber flex flex-col justify-between">
+            <div>
+              <div class="small-text font-mono-num text-amber-400 font-bold mb-1">FACTOR 02 // SUPPLY</div>
+              <h2 class="slide-h2 font-bold text-white mb-2.5">2. 產量高檔與高開工率</h2>
+              <p class="body-text text-slate-200">
+                美國原油日產量維持 <strong class="text-amber-300 font-mono-num">1,420 萬桶/日</strong>，煉油廠產能利用率 <strong class="text-amber-300 font-mono-num">96.9%</strong>（高檔小幅回落）。
+              </p>
+            </div>
+            <div class="mt-3 pt-2 border-t border-slate-800 small-text text-amber-300 font-medium">供給結構：維持歷史高檔區間</div>
+          </div>
+
+          <div class="card-panel p-5 card-red flex flex-col justify-between">
+            <div>
+              <div class="small-text font-mono-num text-rose-400 font-bold mb-1">FACTOR 03 // PRODUCTS</div>
+              <h2 class="slide-h2 font-bold text-white mb-2.5">3. 成品油逆勢累庫</h2>
+              <p class="body-text text-slate-200">
+                汽油庫存大增 <strong class="text-rose-300 font-mono-num">310.9 萬桶</strong>、蒸餾油增加 <strong class="text-rose-300 font-mono-num">63.7 萬桶</strong>，顯示冬季終端需求仍偏弱。
+              </p>
+            </div>
+            <div class="mt-3 pt-2 border-t border-slate-800 small-text text-rose-300 font-medium">需求訊號：終端消化動能不足</div>
+          </div>
+        </div>
+
+        <!-- 頁尾 -->
+        <div class="flex items-center justify-between border-t border-slate-800 pt-1.5 small-text text-slate-400">
+          <span>資料來源：U.S. EIA Weekly Petroleum Status Report (2026/12/16)、Reuters</span>
+          <span class="font-mono-num text-slate-300">第七組｜第 2 頁 (2/5)</span>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           第 3 頁 (3/5)：架構一 (1) & (2)｜AI 的看法 vs. 自己的看法
+           ========================================================= -->
+      <section class="slide" data-slide-index="3" data-label="3/5">
+        <div class="flex items-center justify-between border-b border-slate-700/70 pb-2">
+          <div class="flex items-center gap-3">
+            <span class="px-2.5 py-0.5 rounded bg-sky-500/20 border border-sky-400/40 text-sky-300 font-bold small-text">架構一 (1) &amp; (2)｜觀點對比</span>
+            <h1 class="slide-h1 font-bold text-white">AI 的看法 vs. 自己的看法</h1>
+          </div>
+          <span class="font-mono-num font-bold text-amber-400 slide-h2">3 / 5</span>
+        </div>
+
+        <!-- 左右並排對比卡片 -->
+        <div class="grid grid-cols-2 gap-5 flex-1 my-3 min-h-0">
+          <!-- 左欄：AI 的看法 -->
+          <div class="card-panel p-5 border-t-4 border-t-sky-400 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between border-b border-slate-700/80 pb-2.5 mb-4">
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-mono-num small-text font-bold">架構一 (1)</span>
+                  <h2 class="slide-h2 font-bold text-white">AI 的看法（客觀數據派）</h2>
+                </div>
+                <span class="px-2.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/40 text-sky-300 small-text font-bold">多空分歧訊號</span>
+              </div>
+
+              <div class="space-y-4 body-text text-slate-200">
+                <div class="bg-slate-800/70 p-4 rounded-xl border border-slate-700/70">
+                  <div class="font-bold text-sky-300 mb-1.5">● 短期庫存訊號分歧</div>
+                  <p>呈現<strong class="text-white">「原油意外去庫存、但成品油連續累庫」</strong>的多空分歧訊號。</p>
+                </div>
+
+                <div class="bg-slate-800/70 p-4 rounded-xl border border-slate-700/70">
+                  <div class="font-bold text-sky-300 mb-1.5">● 地緣風險 vs. 中長線供給</div>
+                  <p>短線受中東油輪遇襲地緣風險支撐 Brent 在 <strong class="text-white font-mono-num">$88</strong> 附近，但 EIA 12 月 STEO 報告預期 <strong class="text-white">2026 Q4 全球日均累庫逾 120 萬桶</strong>，中長線供應寬鬆。</p>
+                </div>
+              </div>
+            </div>
+            <div class="small-text text-slate-400 pt-2 border-t border-slate-800">切入視角：歷史統計與官方預測報告</div>
+          </div>
+
+          <!-- 右欄：第七組自己的看法 -->
+          <div class="card-panel p-5 border-t-4 border-t-amber-400 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between border-b border-slate-700/80 pb-2.5 mb-4">
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono-num small-text font-bold">架構一 (2)</span>
+                  <h2 class="slide-h2 font-bold text-white">第七組自己的看法（總經聯動派）</h2>
+                </div>
+                <span class="px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 small-text font-bold">中性偏空</span>
+              </div>
+
+              <div class="space-y-4 body-text text-slate-200">
+                <div class="bg-slate-800/70 p-4 rounded-xl border border-amber-500/30">
+                  <div class="font-bold text-amber-300 mb-1.5">● 通膨（CPI）影響評估</div>
+                  <p>雖然絕對油價仍偏高，但相較前波高點已明顯降溫，短期內較難重新大幅推升美國通膨（CPI）。</p>
+                </div>
+
+                <div class="bg-slate-800/70 p-4 rounded-xl border border-amber-500/30">
+                  <div class="font-bold text-amber-300 mb-1.5">● 下週油價操作與立場</div>
+                  <p>因成品油賣壓仍在且單週去庫存屬進出口波動，下週油價我們維持<strong class="text-amber-300">「中性偏空」</strong>看法，留意反彈壓制力道。</p>
+                </div>
+              </div>
+            </div>
+            <div class="small-text text-slate-400 pt-2 border-t border-slate-800">切入視角：總體經濟通膨聯動與實務供需判斷</div>
+          </div>
+        </div>
+
+        <!-- 頁尾 -->
+        <div class="flex items-center justify-between border-t border-slate-800 pt-1.5 small-text text-slate-400">
+          <span>資料來源：U.S. EIA STEO (2026/12)、第七組綜合討論</span>
+          <span class="font-mono-num text-slate-300">第七組｜第 3 頁 (3/5)</span>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           第 4 頁 (4/5)：架構二 (1)｜預測方法論：3 週加權移動平均法 (WMA)
+           ========================================================= -->
+      <section class="slide" data-slide-index="4" data-label="4/5">
+        <div class="flex items-center justify-between border-b border-slate-700/70 pb-2">
+          <div class="flex items-center gap-3">
+            <span class="px-2.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-amber-300 font-bold small-text">架構二 (1)｜預測方法論</span>
+            <h1 class="slide-h1 font-bold text-white">預測方法論：3 週加權移動平均法 (WMA)</h1>
+          </div>
+          <span class="font-mono-num font-bold text-amber-400 slide-h2">4 / 5</span>
+        </div>
+
+        <!-- 選擇理由卡片 -->
+        <div class="card-panel p-4 my-2 card-blue">
+          <div class="small-text font-mono-num text-sky-400 font-bold mb-1">WHY WMA(3)? // 選擇理由</div>
+          <p class="body-text text-slate-200">
+            相比抽象的 ARIMA 參數，WMA <strong class="text-white">權重直覺透明、排除單週極端雜訊</strong>，且能結合下週二 (<strong class="text-amber-300">12/22</strong>) API 領先指標當場驗證。
+          </p>
+        </div>
+
+        <!-- 公式視覺化展示 -->
+        <div class="card-panel p-5 my-1 border border-emerald-500/40 bg-slate-950/90 text-center">
+          <div class="small-text text-emerald-400 font-mono-num font-bold mb-2">WMA(3) CALCULATION // 2026/12/23 點預測計算過程</div>
+          <div class="slide-h2 font-mono-num font-bold text-white leading-relaxed">
+            ŷ(12/23) = <span class="text-emerald-400">0.5 × (-207.4)</span> + <span class="text-sky-400">0.3 × (+236.2)</span> + <span class="text-amber-400">0.2 × (+328.8)</span>
+          </div>
+          <div class="slide-h2 font-mono-num font-bold text-slate-300 mt-1">
+            = <span class="text-emerald-400">-103.70</span> + <span class="text-sky-400">70.86</span> + <span class="text-amber-400">65.76</span> = <span class="text-rose-400 text-2xl font-black px-2 py-0.5 bg-rose-500/15 rounded border border-rose-500/40">+32.9 萬桶</span>
+          </div>
+        </div>
+
+        <!-- 權重分配進度條視覺化 -->
+        <div class="card-panel p-5 flex-1 my-2 flex flex-col justify-center space-y-4">
+          <h2 class="slide-h2 font-bold text-white">近 3 週權重分配視覺化（合計 100%）</h2>
+
+          <div class="space-y-3.5">
+            <!-- 50% -->
+            <div>
+              <div class="flex justify-between small-text mb-1">
+                <span class="font-bold text-emerald-300">最近 1 週（12/16）實際值：<span class="font-mono-num">-207.4 萬桶</span></span>
+                <span class="font-mono-num font-bold text-emerald-400">權重 50%（貢獻 -103.70）</span>
+              </div>
+              <div class="w-full h-5 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+                <div class="h-full bg-gradient-to-r from-emerald-600 to-emerald-400 rounded-full flex items-center justify-end pr-2 text-[11px] font-bold text-slate-950 font-mono-num" style="width: 50%;">50%</div>
+              </div>
+            </div>
+
+            <!-- 30% -->
+            <div>
+              <div class="flex justify-between small-text mb-1">
+                <span class="font-bold text-sky-300">前 2 週（12/09）實際值：<span class="font-mono-num">+236.2 萬桶</span></span>
+                <span class="font-mono-num font-bold text-sky-400">權重 30%（貢獻 +70.86）</span>
+              </div>
+              <div class="w-full h-5 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+                <div class="h-full bg-gradient-to-r from-sky-600 to-sky-400 rounded-full flex items-center justify-end pr-2 text-[11px] font-bold text-slate-950 font-mono-num" style="width: 30%;">30%</div>
+              </div>
+            </div>
+
+            <!-- 20% -->
+            <div>
+              <div class="flex justify-between small-text mb-1">
+                <span class="font-bold text-amber-300">前 3 週（12/02）實際值：<span class="font-mono-num">+328.8 萬桶</span></span>
+                <span class="font-mono-num font-bold text-amber-400">權重 20%（貢獻 +65.76）</span>
+              </div>
+              <div class="w-full h-5 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+                <div class="h-full bg-gradient-to-r from-amber-600 to-amber-400 rounded-full flex items-center justify-end pr-2 text-[11px] font-bold text-slate-950 font-mono-num" style="width: 20%;">20%</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 頁尾 -->
+        <div class="flex items-center justify-between border-t border-slate-800 pt-1.5 small-text text-slate-400">
+          <span>資料來源：U.S. EIA 歷史序列、第七組 WMA(3) 模型計算</span>
+          <span class="font-mono-num text-slate-300">第七組｜第 4 頁 (4/5)</span>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           第 5 頁 (5/5)：架構二 (2)｜下一期預測結果與經濟意義解讀 (2026/12/23)
+           ========================================================= -->
+      <section class="slide" data-slide-index="5" data-label="5/5">
+        <div class="flex items-center justify-between border-b border-slate-700/70 pb-2">
+          <div class="flex items-center gap-3">
+            <span class="px-2.5 py-0.5 rounded bg-rose-500/20 border border-rose-400/40 text-rose-300 font-bold small-text">架構二 (2)｜預測結果與解讀</span>
+            <h1 class="slide-h1 font-bold text-white">下一期預測結果與經濟意義解讀（2026/12/23）</h1>
+          </div>
+          <span class="font-mono-num font-bold text-amber-400 slide-h2">5 / 5</span>
+        </div>
+
+        <!-- 主體：左側 Chart.js 組合圖表 + 右側重點結論卡片 -->
+        <div class="grid grid-cols-12 gap-5 flex-1 my-2.5 min-h-0">
+          <!-- 左側 7 欄：組合圖表 -->
+          <div class="col-span-7 card-panel p-4 flex flex-col justify-between min-h-0">
+            <div class="mb-1">
+              <h2 class="slide-h2 font-bold text-white">EIA 原油庫存：實際值與 12/23 WMA 預測區間（萬桶）</h2>
+              <p class="small-text text-slate-400">實線/長條為 12/02–12/16 實際值，紅色虛線與陰影帶為 12/23 預測點與合理波動區間</p>
+            </div>
+            <div class="relative flex-1 w-full min-h-0">
+              <canvas id="chartSlide5"></canvas>
+            </div>
+          </div>
+
+          <!-- 右側 5 欄：重點結論卡片 -->
+          <div class="col-span-5 flex flex-col justify-between gap-2.5">
+            <div class="card-panel p-3.5 card-amber">
+              <div class="small-text text-slate-400 font-bold">預測目標日</div>
+              <div class="slide-h2 font-bold text-white mt-0.5">2026/12/23（週三）公布</div>
+              <div class="small-text text-amber-300">可先看 <strong>12/22 API</strong> 領先指標驗證</div>
+            </div>
+
+            <div class="card-panel p-3.5 bg-rose-950/35 border border-rose-500/40">
+              <div class="small-text text-rose-300 font-bold">點預測值（WMA 3 週）</div>
+              <div class="kpi-num font-mono-num font-bold text-rose-400">+32.9 萬桶 <span class="small-text font-normal text-slate-200">（小幅累庫）</span></div>
+              <div class="small-text text-slate-300">合理波動區間：<strong class="font-mono-num text-white">-100.0 ～ +160.0 萬桶</strong></div>
+            </div>
+
+            <div class="card-panel p-3.5 card-blue">
+              <div class="small-text text-sky-300 font-bold">下週油價預估區間</div>
+              <div class="body-text text-white font-mono-num font-bold mt-1">
+                WTI：<span class="text-amber-300">$77.50 – $83.50</span><br />
+                Brent：<span class="text-sky-300">$84.50 – $90.50</span>
+              </div>
+            </div>
+
+            <div class="card-panel p-3.5 card-green flex-1 flex flex-col justify-center">
+              <div class="small-text text-emerald-300 font-bold mb-1">經濟解讀</div>
+              <p class="body-text text-slate-200">
+                12/16 大減主要來自淨進口單週暴跌 <strong class="text-white">169 萬桶/日</strong>（船期時間差），納入前兩週累庫慣性後預期回歸小幅累庫，加上汽油連兩週大增，終端需求疲軟將限制油價大幅上漲。
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 頁尾 -->
+        <div class="flex items-center justify-between border-t border-slate-800 pt-1.5 small-text text-slate-400">
+          <span>資料來源：U.S. EIA、Trading Economics、Admiral Markets</span>
+          <span class="font-mono-num text-slate-300">第七組｜第 5 頁 (5/5) — 感謝聆聽</span>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <!-- =========================================================
+       底部控制列（切換按鈕、頁碼指示點、12 分鐘倒數計時器、全螢幕）
+       ========================================================= -->
+  <footer class="h-[54px] bg-slate-950 border-t border-slate-800 px-5 flex items-center justify-between text-xs text-slate-300">
+    <!-- 左側 -->
+    <div class="flex items-center gap-3">
+      <span class="font-bold text-amber-400">第七組期末報告</span>
+      <span class="hidden sm:inline text-slate-600">|</span>
+      <span class="hidden sm:inline text-slate-400">快捷鍵：<kbd class="px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded text-slate-200">←</kbd> <kbd class="px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded text-slate-200">→</kbd></span>
+    </div>
+
+    <!-- 中央導覽 -->
+    <div class="flex items-center gap-2">
+      <button id="btn-prev" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-medium transition cursor-pointer">
+        ◀ 上一頁
+      </button>
+      <div id="slide-dots" class="flex items-center gap-1.5 px-2"></div>
+      <button id="btn-next" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-bold transition cursor-pointer">
+        下一頁 ▶
+      </button>
+    </div>
+
+    <!-- 右側計時器與全螢幕 -->
+    <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2 bg-slate-900 border border-slate-700 px-2.5 py-1 rounded-lg">
+        <span class="text-slate-400">12分鐘計時：</span>
+        <span id="timer-display" class="font-mono-num font-bold text-emerald-400 text-sm">12:00</span>
+        <button id="btn-timer-toggle" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] cursor-pointer">開始</button>
+        <button id="btn-timer-reset" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-400 text-[11px] cursor-pointer">重設</button>
+      </div>
+      <button id="btn-fullscreen" class="hidden md:inline-block px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition cursor-pointer" title="切換全螢幕 16:9 投影模式">
+        ⛶ 全螢幕 16:9
+      </button>
+    </div>
+  </footer>
+
+  <!-- =========================================================
+       JavaScript：導覽控制、倒數計時器與 Chart.js 圖表
+       ========================================================= -->
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      const totalSlides = slides.length;
+      let currentSlide = 0;
+
+      const btnPrev = document.getElementById('btn-prev');
+      const btnNext = document.getElementById('btn-next');
+      const slideDotsContainer = document.getElementById('slide-dots');
+
+      const pageLabels = ['首頁', '1/5', '2/5', '3/5', '4/5', '5/5'];
+      pageLabels.forEach((label, idx) => {
+        const btn = document.createElement('button');
+        btn.textContent = label;
+        btn.className = 'px-2 py-1 rounded text-xs font-mono-num transition cursor-pointer';
+        btn.addEventListener('click', () => goToSlide(idx));
+        slideDotsContainer.appendChild(btn);
+      });
+
+      function updateUI() {
+        slides.forEach((slide, idx) => {
+          slide.classList.toggle('active', idx === currentSlide);
+        });
+        btnPrev.disabled = currentSlide === 0;
+        btnNext.disabled = currentSlide === totalSlides - 1;
+
+        const dotButtons = slideDotsContainer.querySelectorAll('button');
+        dotButtons.forEach((btn, idx) => {
+          if (idx === currentSlide) {
+            btn.className = 'px-2.5 py-1 rounded text-xs font-mono-num font-bold bg-amber-400 text-slate-950 shadow cursor-pointer';
+          } else {
+            btn.className = 'px-2 py-1 rounded text-xs font-mono-num bg-slate-800/80 text-slate-400 hover:bg-slate-700 hover:text-white cursor-pointer';
+          }
+        });
+      }
+
+      function goToSlide(index) {
+        if (index >= 0 && index < totalSlides) {
+          currentSlide = index;
+          updateUI();
+        }
+      }
+
+      btnPrev.addEventListener('click', () => goToSlide(currentSlide - 1));
+      btnNext.addEventListener('click', () => goToSlide(currentSlide + 1));
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+          e.preventDefault();
+          goToSlide(currentSlide + 1);
+        } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+          e.preventDefault();
+          goToSlide(currentSlide - 1);
+        }
+      });
+
+      // 12 分鐘倒數計時器
+      let remainingSeconds = 12 * 60;
+      let timerInterval = null;
+      const timerDisplay = document.getElementById('timer-display');
+      const btnTimerToggle = document.getElementById('btn-timer-toggle');
+      const btnTimerReset = document.getElementById('btn-timer-reset');
+
+      function formatTime(sec) {
+        const m = Math.floor(sec / 60).toString().padStart(2, '0');
+        const s = (sec % 60).toString().padStart(2, '0');
+        return `${m}:${s}`;
+      }
+
+      btnTimerToggle.addEventListener('click', () => {
+        if (timerInterval) {
+          clearInterval(timerInterval);
+          timerInterval = null;
+          btnTimerToggle.textContent = '繼續';
+        } else {
+          btnTimerToggle.textContent = '暫停';
+          timerInterval = setInterval(() => {
+            if (remainingSeconds > 0) {
+              remainingSeconds--;
+              timerDisplay.textContent = formatTime(remainingSeconds);
+              if (remainingSeconds <= 120) {
+                timerDisplay.classList.remove('text-emerald-400');
+                timerDisplay.classList.add('text-rose-400');
+              }
+            } else {
+              clearInterval(timerInterval);
+              timerInterval = null;
+              btnTimerToggle.textContent = '時間到';
+            }
+          }, 1000);
+        }
+      });
+
+      btnTimerReset.addEventListener('click', () => {
+        clearInterval(timerInterval);
+        timerInterval = null;
+        remainingSeconds = 12 * 60;
+        timerDisplay.textContent = '12:00';
+        timerDisplay.classList.remove('text-rose-400');
+        timerDisplay.classList.add('text-emerald-400');
+        btnTimerToggle.textContent = '開始';
+      });
+
+      // 全螢幕 16:9 切換
+      document.getElementById('btn-fullscreen').addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        } else {
+          document.exitFullscreen().catch(() => {});
+        }
+      });
+
+      updateUI();
+
+      // =========================================================
+      // Chart.js 圖表設定
+      // =========================================================
+      Chart.defaults.color = '#94a3b8';
+      Chart.defaults.font.family = "'JetBrains Mono', 'Noto Sans TC', sans-serif";
+
+      // 【圖表 1】第 1 頁：近 4 週 EIA 商業原油庫存變動
+      const labels4W = ['11/25', '12/02', '12/09', '12/16'];
+      const actual4W = [110.9, 328.8, 236.2, -207.4];
+
+      new Chart(document.getElementById('chartSlide1').getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: labels4W,
+          datasets: [{
+            label: 'EIA 商業原油庫存變動（萬桶）',
+            data: actual4W,
+            backgroundColor: actual4W.map(v => v >= 0 ? 'rgba(244, 63, 94, 0.85)' : 'rgba(16, 185, 129, 0.85)'),
+            borderColor: actual4W.map(v => v >= 0 ? '#fb7185' : '#34d399'),
+            borderWidth: 2,
+            borderRadius: 6,
+            barPercentage: 0.5
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#0f172a',
+              borderColor: '#334155',
+              borderWidth: 1,
+              callbacks: {
+                label: (ctx) => ` 實際變動: ${ctx.parsed.y > 0 ? '+' : ''}${ctx.parsed.y.toFixed(1)} 萬桶`
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: 'rgba(148, 163, 184, 0.08)' },
+              ticks: { color: '#e2e8f0', font: { weight: 'bold', size: 12 } }
+            },
+            y: {
+              grid: { color: 'rgba(148, 163, 184, 0.14)' },
+              ticks: {
+                color: '#cbd5e1',
+                callback: (val) => (val > 0 ? `+${val}` : val)
+              }
+            }
+          }
+        }
+      });
+
+      // 【圖表 2】第 5 頁：12/02–12/16 實際值 + 12/23 預測點與合理波動區間
+      const labelsFc = ['12/02', '12/09', '12/16', '12/23 (預測)'];
+      const actualBars = [328.8, 236.2, -207.4, null];
+      const predLine = [null, null, -207.4, 32.9];
+      const upperBand = [null, null, -207.4, 160.0];
+      const lowerBand = [null, null, -207.4, -100.0];
+
+      new Chart(document.getElementById('chartSlide5').getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: labelsFc,
+          datasets: [
+            {
+              type: 'bar',
+              label: '實際公布值（萬桶）',
+              data: actualBars,
+              backgroundColor: ['rgba(244, 63, 94, 0.78)', 'rgba(244, 63, 94, 0.78)', 'rgba(16, 185, 129, 0.78)', 'transparent'],
+              borderColor: ['#fb7185', '#fb7185', '#34d399', 'transparent'],
+              borderWidth: 1.5,
+              borderRadius: 6,
+              barPercentage: 0.45,
+              order: 3
+            },
+            {
+              type: 'line',
+              label: '12/23 WMA 預測 (+32.9 萬桶)',
+              data: predLine,
+              borderColor: '#f59e0b',
+              borderDash: [6, 5],
+              borderWidth: 3,
+              pointRadius: [0, 0, 5, 8],
+              pointBackgroundColor: ['#34d399', '#34d399', '#34d399', '#f59e0b'],
+              pointBorderColor: '#ffffff',
+              pointBorderWidth: 2,
+              tension: 0,
+              order: 1
+            },
+            {
+              type: 'line',
+              label: '合理波動上限 (+160.0)',
+              data: upperBand,
+              borderColor: 'rgba(245, 158, 11, 0.45)',
+              borderDash: [3, 3],
+              borderWidth: 1.5,
+              pointRadius: [0, 0, 0, 4],
+              fill: '+1',
+              backgroundColor: 'rgba(245, 158, 11, 0.16)',
+              tension: 0,
+              order: 2
+            },
+            {
+              type: 'line',
+              label: '合理波動下限 (-100.0)',
+              data: lowerBand,
+              borderColor: 'rgba(245, 158, 11, 0.45)',
+              borderDash: [3, 3],
+              borderWidth: 1.5,
+              pointRadius: [0, 0, 0, 4],
+              fill: false,
+              tension: 0,
+              order: 2
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: 'top',
+              labels: {
+                color: '#e2e8f0',
+                boxWidth: 14,
+                font: { size: 11 },
+                filter: (item) => !item.text.includes('下限')
+              }
+            },
+            tooltip: {
+              backgroundColor: '#0f172a',
+              borderColor: '#334155',
+              borderWidth: 1
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: 'rgba(148, 163, 184, 0.08)' },
+              ticks: {
+                color: (ctx) => ctx.index === 3 ? '#f59e0b' : '#e2e8f0',
+                font: { weight: 'bold', size: 12 }
+              }
+            },
+            y: {
+              grid: { color: 'rgba(148, 163, 184, 0.14)' },
+              ticks: { color: '#cbd5e1' }
+            }
+          }
+        }
+      });
+    });
+  </script>
+</body>
+</html>
